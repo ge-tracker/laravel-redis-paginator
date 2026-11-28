@@ -11,7 +11,8 @@ class TestCase extends Orchestra
     {
         parent::setUp();
 
-        $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
+        // loadMigrationsFrom() doesn't run them on testbench 6–8
+        $this->artisan('migrate', ['--path' => __DIR__ . '/database/migrations', '--realpath' => true])->run();
         $this->withFactories(__DIR__ . '/database/factories');
     }
 

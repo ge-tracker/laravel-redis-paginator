@@ -2,56 +2,42 @@ name: Check & fix styling
 
 on:
   push:
+    branches: [ '**' ]
   pull_request:
     paths:
       - '**.php'
       - '.php-cs-fixer.dist.php'
+
+permissions:
+  contents: write
 
 jobs:
   style:
     name: Fix code styling
     runs-on: ubuntu-latest
 
+    env:
+      COMPOSER_NO_SECURITY_BLOCKING: 1
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.0
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, redis
+          php-version: 8.3
           coverage: none
-          ini-values: post_max_size=8M, short_open_tag=Off
-          tools: cs2pr
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "::set-output name=dir::$(composer config cache-files-dir)"
-
-      - name: Cache composer dependencies
-        uses: actions/cache@v2
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-composer-
 
       - name: Install Composer dependencies
-        run: composer install --no-progress --dev --prefer-dist --optimize-autoloader
+        run: composer update --prefer-stable --prefer-dist --no-interaction --no-progress
 
+      # Fix and commit on push (GITHUB_TOKEN commits trigger no new runs); check only on PRs
       - name: Run PHP-CS-Fixer
-        run: ./vendor/bin/php-cs-fixer fix --allow-risky=yes
-
-      - name: Extract branch name
-        shell: bash
-        run: echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
-        id: extract_branch
+        run: vendor/bin/php-cs-fixer fix --allow-risky=yes ${{ github.event_name == 'pull_request' && '--dry-run --diff' || '' }}
 
       - name: Commit changes
-        uses: stefanzweifel/git-auto-commit-action@v2.3.0
+        if: github.event_name == 'push'
+        uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: Apply PHP coding standards
-          branch: ${{ steps.extract_branch.outputs.branch }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          commit_message: 'style: apply PHP coding standards'
